@@ -48,6 +48,7 @@ async function loadAll() {
     S.systems = DEV.systems; S.cards = DEV.cards;
     S.items = DEV.items.filter((i) => S.role === 'owner' || i.audience === 'family').map((i) => { S.body[i.id] = i.body; const c = Object.assign({}, i); delete c.body; return c; });
     S.cards = S.cards.filter((c) => S.items.some((i) => i.id === c.item_id));
+    if (S.role !== 'owner') S.systems = S.systems.filter((s) => S.items.some((i) => i.code === s.code));  // 和資料庫規則一致
     return;
   }
   const [sy, it, cd] = await Promise.all([
@@ -169,7 +170,7 @@ function home() {
     <p class="lead">先看結論（決策頁），再看推導（簡報），要找哪句話直接搜尋。${isOwner() ? '' : '這裡是你可以看的家庭頁面。'}</p>
     <div class="rule"></div>
     <div class="kpis">
-      <div class="kpi"><b>${withItems.length}<small style="font-size:18px"> / ${S.systems.length}</small></b><span>子系統已收錄</span></div>
+      <div class="kpi"><b>${withItems.length}${isOwner() ? `<small style="font-size:18px"> / ${S.systems.length}</small>` : ''}</b><span>${isOwner() ? '子系統已收錄' : '個主題'}</span></div>
       <div class="kpi a"><b>${decks.length}</b><span>份 10 分鐘簡報</span></div>
       <div class="kpi"><b>${S.items.filter((i) => i.kind !== 'deck').length}</b><span>份決策頁與主檔</span></div>
       <div class="kpi"><b>${S.cards.length}</b><span>張拍板卡（${open.length} 張待拍板）</span></div>
