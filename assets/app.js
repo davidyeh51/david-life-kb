@@ -1,12 +1,14 @@
 /* 大衛人生知識庫 — 外殼程式（內容不在這個 repo）
-   門禁：Google 登入（Supabase Auth, PKCE）→ dl_role() 查成員名單；RLS：owner 看全部、family 只看 audience='family'
+   門禁：Google 按鈕取得身分憑證 → signInWithIdToken（不需 Client Secret、不走轉址）→ dl_role() 查成員名單；
+   RLS：owner 看全部、family 只看 audience='family'
    路由：#/ 首頁｜#/s/A0 子系統｜#/i/<id>?q= 文件｜#/search?q=｜#/cards｜#/admin（owner） */
 (function () {
 'use strict';
 const SB_URL = 'https://cowljafosekwvxithwjd.supabase.co';
 const SB_KEY = 'sb_publishable_YP57cbbDJSP7-PvBgtKivA_25uDcp5n';
+const GOOGLE_CLIENT_ID = '383996846126-nnif0oek12u5iat0j61tst9hfsulv2t4.apps.googleusercontent.com';  // 公開識別碼，與同網域其他站共用
 const DEV = window.DL_DEV || null;  // 本機預覽：直接吃內容包，不連資料庫
-const sb = DEV ? null : supabase.createClient(SB_URL, SB_KEY, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true, storageKey: 'david-life-kb-auth' } });  // 同網域多站共用此 Supabase 專案，登入狀態分開存
+const sb = DEV ? null : supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'david-life-kb-auth' } });  // 同網域多站共用此 Supabase 專案，登入狀態分開存
 const $ = (s, r) => (r || document).querySelector(s);
 const app = $('#app');
 const KIND = { decision: '決策頁', deck: '10 分鐘簡報', master: '主檔' };
@@ -69,20 +71,49 @@ function gate(msg, showBtn) {
   app.innerHTML = `<div class="gate"><p class="eyebrow">大衛人生</p><h1>知識庫</h1>
     <p>給自己和家人用：每個子系統的決策頁、10 分鐘簡報、拍板卡，都能用關鍵字找。</p>
     <p class="muted">${msg || '請用 Google 帳號登入；只有加入成員名單的帳號看得到內容。'}</p>
-    ${showBtn !== false ? '<button id="g-in">用 Google 登入</button>' : '<button id="g-out" class="ghost">換一個帳號</button>'}</div>`;
-  const b = $('#g-in'); if (b) b.onclick = async () => {
-    b.disabled = true;
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
-    if (error) { b.disabled = false; alert('登入失敗：' + error.message); }
-  };
+    ${showBtn !== false ? '<div id="g-box"><span class="muted small">載入 Google 登入按鈕中…</span></div><p id="g-err" class="err small"></p>' : '<button id="g-out" class="ghost">換一個帳號</button>'}</div>`;
+  if (showBtn !== false) initGoogle();
   const o = $('#g-out'); if (o) o.onclick = signOut;
 }
-async function signOut() { if (sb) await sb.auth.signOut(); location.hash = ''; location.reload(); }
+/* nonce：Google 拿雜湊值、Supabase 拿原值，兩邊對得上才收這張憑證 */
+async function makeNonce() {
+  const b = new Uint8Array(32); crypto.getRandomValues(b);
+  const raw = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return { raw, hashed: Array.from(new Uint8Array(h)).map((x) => x.toString(16).padStart(2, '0')).join('') };
+}
+async function initGoogle(attempt = 0) {
+  const box = $('#g-box'); if (!box) return;
+  if (!(window.google && google.accounts && google.accounts.id)) {
+    if (attempt < 50) return void setTimeout(() => initGoogle(attempt + 1), 200);
+    box.innerHTML = '<button id="g-retry">Google 按鈕沒載入，重新整理</button>'; $('#g-retry').onclick = () => location.reload(); return;
+  }
+  const n = await makeNonce();
+  google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, nonce: n.hashed, callback: (r) => onGoogle(r, n.raw) });
+  box.innerHTML = '';
+  google.accounts.id.renderButton(box, { theme: 'filled_blue', size: 'large', text: 'signin_with', width: 320, locale: 'zh_TW' });
+}
+async function onGoogle(resp, nonce) {
+  const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce });
+  if (error) { const e = $('#g-err'); if (e) e.textContent = '登入失敗：' + error.message; return initGoogle(); }
+  await enter();
+}
+async function signOut() {
+  if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+  if (sb) await sb.auth.signOut(); location.hash = ''; location.reload();
+}
 
 async function boot() {
   $('#logout').onclick = signOut;
   $('#qform').onsubmit = (e) => { e.preventDefault(); go('#/search?q=' + encodeURIComponent($('#q').value.trim())); };
   let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(() => { const v = $('#q').value.trim(); if (v) go('#/search?q=' + encodeURIComponent(v), true); }, 350); };
+  if (!DEV) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return gate();
+  }
+  await enter();
+}
+async function enter() {
   if (!DEV) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return gate();
@@ -134,7 +165,7 @@ function home() {
       <span class="sm">${esc(s.summary || '')}</span><span class="chips">${chips || '<span class="chip">尚未收錄</span>'}</span></a>`;
   };
   app.innerHTML = `<p class="eyebrow">大衛人生｜知識庫</p>
-    <h1>每個子系統只留一份決策頁、一份 10 分鐘簡報，拍板都附理由</h1>
+    <h1>${isOwner() ? `${withItems.length} 個子系統的結論和推導收在一處，用關鍵字就找得到` : '家裡一起看的頁面收在這裡，用關鍵字就找得到'}</h1>
     <p class="lead">先看結論（決策頁），再看推導（簡報），要找哪句話直接搜尋。${isOwner() ? '' : '這裡是你可以看的家庭頁面。'}</p>
     <div class="rule"></div>
     <div class="kpis">

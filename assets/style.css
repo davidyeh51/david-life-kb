@@ -31,6 +31,7 @@ main{max-width:1240px;margin:0 auto;padding:28px 28px 80px}
 /* 登入 */
 .gate{max-width:560px;margin:10vh auto;background:#fff;border:1px solid var(--line);border-top:4px solid var(--navy);padding:40px}
 .gate h1{font-size:28px}.gate p{margin:10px 0}.gate button{margin-top:16px;padding:10px 20px}
+#g-box{margin-top:18px;min-height:44px}
 
 /* KPI */
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:8px 0 8px}
