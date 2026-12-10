@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>大衛人生知識庫</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<link rel="stylesheet" href="assets/style.css?v=1">
+</head>
+<body>
+<!-- 外殼只放程式；內容全部存在 Supabase（dl_*），Google 登入且在成員名單內才讀得到 -->
+<header id="top" hidden>
+  <a class="brand" href="#/">大衛人生<span>知識庫</span></a>
+  <form id="qform" autocomplete="off"><input id="q" type="search" placeholder="搜尋：關鍵字，空格分隔＝同時包含" aria-label="搜尋"></form>
+  <nav>
+    <a href="#/">首頁</a>
+    <a href="#/cards">拍板卡</a>
+    <a href="#/admin" id="nav-admin" hidden>管理</a>
+    <button id="logout" class="ghost">登出</button>
+  </nav>
+</header>
+<main id="app"><p class="loading">載入中…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="assets/app.js?v=1"></script>
+</body>
+</html>
